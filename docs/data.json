@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-30T23:37:09.157967+00:00",
+  "updated_at": "2026-12-01T23:37:40.213247+00:00",
   "total": 7,
   "success": 7,
   "stocks": [
@@ -9,9 +9,9 @@
       "exchange": "NASDAQ",
       "name": "Apple",
       "provider_symbol": "AAPL",
-      "price": 354.0,
+      "price": 351.19,
       "currency": "USD",
-      "price_date": "2026-11-30",
+      "price_date": "2026-12-01",
       "lows": {
         "1m": 331.9,
         "3m": 315.34,
@@ -27,12 +27,12 @@
       "exchange": "NASDAQ",
       "name": "Microsoft",
       "provider_symbol": "MSFT",
-      "price": 487.2,
+      "price": 475.46,
       "currency": "USD",
-      "price_date": "2026-11-30",
+      "price_date": "2026-12-01",
       "lows": {
-        "1m": 484.52,
-        "3m": 484.52,
+        "1m": 475.46,
+        "3m": 475.46,
         "6m": 352.83,
         "1y": 352.83
       },
@@ -45,9 +45,9 @@
       "exchange": "AMS",
       "name": "ASML",
       "provider_symbol": "ASML.AS",
-      "price": 1198.0,
+      "price": 1222.0,
       "currency": "EUR",
-      "price_date": "2026-11-27",
+      "price_date": "2026-11-30",
       "lows": {
         "1m": 1131.6,
         "3m": 1131.6,
@@ -63,9 +63,9 @@
       "exchange": "GER",
       "name": "Beiersdorf",
       "provider_symbol": "BEI.DE",
-      "price": 82.74,
+      "price": 81.06,
       "currency": "EUR",
-      "price_date": "2026-11-27",
+      "price_date": "2026-11-30",
       "lows": {
         "1m": 79.0,
         "3m": 73.32,
@@ -81,14 +81,14 @@
       "exchange": "PAR",
       "name": "BNP Paribas",
       "provider_symbol": "BNP.PA",
-      "price": 91.92,
+      "price": 91.34,
       "currency": "EUR",
-      "price_date": "2026-11-27",
+      "price_date": "2026-11-30",
       "lows": {
         "1m": 85.65,
         "3m": 82.57,
         "6m": 82.57,
-        "1y": 73.39
+        "1y": 73.44
       },
       "status": "ok",
       "error": null
@@ -99,11 +99,11 @@
       "exchange": "BRU",
       "name": "argenx SE",
       "provider_symbol": "ARGX.BR",
-      "price": 906.4,
+      "price": 897.6,
       "currency": "EUR",
-      "price_date": "2026-11-27",
+      "price_date": "2026-11-30",
       "lows": {
-        "1m": 782.8,
+        "1m": 784.0,
         "3m": 705.6,
         "6m": 694.0,
         "1y": 583.2
@@ -117,9 +117,9 @@
       "exchange": "LSE",
       "name": "AstraZeneca",
       "provider_symbol": "AZN.L",
-      "price": 13854.0,
+      "price": 14106.0,
       "currency": "GBp",
-      "price_date": "2026-11-30",
+      "price_date": "2026-12-01",
       "lows": {
         "1m": 13304.0,
         "3m": 11650.0,
