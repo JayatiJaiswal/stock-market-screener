@@ -22,7 +22,7 @@ a{color:#265cb5}.boards{display:flex;gap:9px;align-items:center;flex-wrap:wrap;m
 @media(max-width:650px){main{padding:12px}h1{font-size:23px}}
 </style></head><body><main>
 <div class="boards"><button type="button" class="boardtab active" id="main-tab">Main Stock Screener</button><button type="button" class="boardtab" id="short-tab">Short-Term Stock Screener</button></div>
-<header><div><h1 id="board-title">Market Pulse — Price Lows</h1><p>Lowest closing prices · 1M / 3M / 6M / 1Y</p></div><div><a id="add-stocks" class="action-link" href="https://github.com/JayatiJaiswal/stock-market-screener/edit/main/stocks.csv" target="_blank" rel="noopener noreferrer" title="Add multiple rows using Symbol, ISIN, Exchange and Name">+ Add / bulk-edit stocks</a> <button id="refresh">Refresh display</button> <button id="export">Export CSV</button></div></header>
+<header><div><h1 id="board-title">Market Pulse — Price Lows</h1><p>Lowest closing prices · 1M / 3M / 6M / 1Y</p></div><div><a id="add-stocks" class="action-link" href="https://github.com/JayatiJaiswal/stock-market-screener/edit/main/stocks.csv" target="_blank" rel="noopener noreferrer" title="Add multiple rows using Symbol, ISIN, Exchange and Name">+ Add / bulk-edit stocks</a> <button id="refresh" type="button" title="Reload the newest published price file">Reload saved prices</button> <a id="update-prices" class="action-link" target="_blank" rel="noopener noreferrer" href="https://github.com/JayatiJaiswal/stock-market-screener/actions/workflows/daily.yml" title="Open GitHub Actions to run the fresh price download">Fetch new prices (GitHub)</a> <button id="export">Export CSV</button></div></header>
 
 <div class="controls"><input id="search" placeholder="Search symbol, ISIN, company or exchange">
 <select id="period"><option value="1y">1-year low</option><option value="6m">6-month low</option><option value="3m">3-month low</option><option value="1m">1-month low</option></select>
@@ -30,7 +30,7 @@ a{color:#265cb5}.boards{display:flex;gap:9px;align-items:center;flex-wrap:wrap;m
 <select id="filter"><option value="all">All stocks</option><option value="near">Within 10% of period low</option><option value="far">More than 10% above period low</option><option value="missing">Missing/stale data</option></select></div>
 <div class="tablewrap"><table><thead><tr><th data-key="symbol">Ticker</th><th data-key="name">Company / ISIN</th><th data-key="exchange">Exchange</th><th data-key="price">Last closing price</th><th data-key="1m">1M low</th><th data-key="3m">3M low</th><th data-key="6m">6M low</th><th data-key="1y">1Y low</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="emptyhint" class="emptyhint" style="display:none"><strong>No short-term stocks yet.</strong><p>Your short-term watchlist is separate from the main stock screener. Click <strong>+ Add / bulk-edit stocks</strong> to add symbols and ISINs, then the daily update workflow will fill this board.</p></div><div id="message"></div>
-<footer>Research dashboard, not investment advice. Each period shows the lowest daily closing price observed within that lookback window, in the listing currency. No percentages. These are closing prices, not intraday lows. A red highlighted Last closing price, with a LOW badge, means it matches the lowest closing price in at least one of the 1-month, 3-month, 6-month or 1-year windows. Hover over red prices to see which periods match. Missing or stale quotes are not highlighted. All quotes are end-of-day and may be delayed or unavailable. Different exchanges use different currencies and calendars. A low return is not proof that a stock is undervalued. Data uses unofficial Yahoo Finance access, which may be rate-limited. To add multiple stocks, click Add / bulk-edit stocks, append rows in the form symbol,isin,exchange,name, then commit changes. The update workflow will fetch their data.</footer>
+<footer>Research dashboard, not investment advice. Each period shows the lowest daily closing price observed within that lookback window, in the listing currency. No percentages. These are closing prices, not intraday lows. A red highlighted Last closing price, with a LOW badge, means it matches the lowest closing price in at least one of the 1-month, 3-month, 6-month or 1-year windows. Hover over red prices to see which periods match. Missing or stale quotes are not highlighted. All quotes are end-of-day and may be delayed or unavailable. Different exchanges use different currencies and calendars. A low return is not proof that a stock is undervalued. Data uses unofficial Yahoo Finance access, which may be rate-limited. To add multiple stocks, click Add / bulk-edit stocks, append rows in the form symbol,isin,exchange,name, then commit changes. The update workflow will fetch their data. Reload saved prices only checks published data; Fetch new prices (GitHub) opens the workflow where you can select Run workflow to download updated market data.</footer>
 <script>
 let stocks=[],key='1y',ascending=true,board=(location.hash==='#short-term'?'short':'main');const el=x=>document.getElementById(x);
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -54,17 +54,44 @@ el('main-tab').classList.toggle('active',board==='main');
 el('short-tab').classList.toggle('active',board==='short');
 el('board-title').textContent=board==='main'?'Market Pulse — Price Lows':'Short-Term Stock Screener';
 el('add-stocks').href='https://github.com/JayatiJaiswal/stock-market-screener/edit/main/'+(board==='main'?'stocks.csv':'stocks-short-term.csv');
+el('update-prices').href='https://github.com/JayatiJaiswal/stock-market-screener/actions/workflows/'+(board==='main'?'daily.yml':'short-term.yml');
 const target=board==='short'?'#short-term':'#main';
 if(location.hash!==target)history.replaceState(null,'',target);
 el('search').value='';
 el('filter').value='all';
 stocks=[];render();refresh();
 }
+let refreshId=0;
 async function refresh(){
-try {let response=await fetch((board==='main'?'data.json':'short-term-data.json')+'?ts='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);
-let data=await response.json();stocks=data.stocks||[];const oldFormat=stocks.some(r=>r.returns&&!r.lows);render();
-if(oldFormat)el('message').textContent='Historical low prices have not been recalculated yet. The last saved data is still in the old percentage format. Run the Daily stock screener update GitHub Action; this dashboard intentionally does not display percentages.';else if(!data.updated_at&&stocks.length)el('message').textContent='Ready for first data update. Run the GitHub Actions workflow.';
-}catch(err){el('message').textContent='Unable to load price data: '+err.message}}
+const requestedBoard=board,requestId=++refreshId;
+const button=el('refresh');
+button.disabled=true;button.textContent='Reloading…';
+el('message').textContent='Checking latest published '+(requestedBoard==='main'?'main':'short-term')+' price data…';
+try{
+ const file=requestedBoard==='main'?'data.json':'short-term-data.json';
+ const response=await fetch(file+'?ts='+Date.now(),{cache:'no-store'});
+ if(!response.ok)throw Error('HTTP '+response.status);
+ const data=await response.json();
+ if(requestId!==refreshId||requestedBoard!==board)return;
+ stocks=Array.isArray(data.stocks)?data.stocks:[];
+ const oldFormat=stocks.some(r=>r.returns&&!r.lows);
+ render();
+ const updated=data.updated_at?new Date(data.updated_at):null;
+ const dateLabel=updated&&!Number.isNaN(updated.getTime())?updated.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'})+' UTC':'unknown';
+ if(oldFormat){
+   el('message').textContent='Price file loaded, but historical lows need recalculation. Use Fetch new prices (GitHub) and run the workflow.';
+ }else if(requestedBoard==='short'&&stocks.length===0){
+   el('message').textContent='Reload complete. No short-term stocks have been added. Add tickers to this board first.';
+ }else{
+   el('message').textContent='Reload complete: '+stocks.length+' stock(s). Last market-data sync: '+dateLabel+'. This button reloads saved prices; to download newer market prices, select Fetch new prices (GitHub) and run the workflow.';
+ }
+}catch(err){
+ if(requestId!==refreshId||requestedBoard!==board)return;
+ el('message').textContent='Could not reload saved prices: '+err.message+'. Check the published data file and try again.';
+}finally{
+ if(requestId===refreshId){button.disabled=false;button.textContent='Reload saved prices';}
+}
+}
 for(const id of ['search','period','direction','filter'])el(id).addEventListener(id==='search'?'input':'change',()=>{if(id==='period'||id==='direction'){key=el('period').value;ascending=el('direction').value==='asc'}render()});
 document.querySelectorAll('th[data-key]').forEach(th=>th.onclick=()=>{const next=th.dataset.key;ascending=key===next?!ascending:true;key=next;render()});
 el('main-tab').onclick=()=>setBoard('main');el('short-tab').onclick=()=>setBoard('short');
