@@ -30,7 +30,7 @@ def yahoo_symbol(row):
     if exchange and exchange not in EXCHANGE_SUFFIX:
         raise ValueError("Unknown exchange: " + exchange)
     suffix = EXCHANGE_SUFFIX.get(exchange, "")
-    return ticker if not suffix or ticker.endswith(suffix) else ticker + suffix
+    return (ticker.replace(".", "-") if exchange in ("NYSE", "NASDAQ", "AMEX", "") and "." in ticker else ticker) if not suffix else (ticker if ticker.endswith(suffix) else ticker + suffix)
 
 def read_stocks():
     with STOCKS.open(newline="", encoding="utf-8-sig") as f:
@@ -66,6 +66,47 @@ def calculate(history):
         lows[label] = round(float(window.min()), 4) if has_full_window and not window.empty else None
     return round(current, 4), str(date), lows
 
+
+def five_year_growth(history):
+    """Classify past adjusted-price growth; never claim it predicts future returns.
+
+    Rule: about 5 years of data, >=8% 5y CAGR, positive last 1y and
+    last 3y returns, and at least 4 positive year-to-year segments.
+    """
+    unavailable = {"consistent": None, "cagr_5y": None, "up_years": None, "tested_years": 0}
+    history = history.dropna().sort_index()
+    if history.empty:
+        return unavailable
+    if getattr(history.index, "tz", None):
+        history.index = history.index.tz_localize(None)
+    last_day = history.index[-1]
+    latest = float(history.iloc[-1])
+    if latest <= 0:
+        return unavailable
+    points = [latest]
+    for years_ago in range(1, 6):
+        target = last_day - pd.DateOffset(years=years_ago)
+        at_date = history.loc[history.index <= target]
+        if at_date.empty:
+            # Yahoo's 5y window may start a few trading days after the
+            # fifth anniversary. Allow a 30-day starting-point tolerance.
+            if years_ago == 5 and history.index[0] <= target + pd.Timedelta(days=30):
+                at_date = history.iloc[:1]
+            else:
+                return unavailable
+        val = float(at_date.iloc[-1])
+        if val <= 0:
+            return unavailable
+        points.append(val)
+    yearly_returns = [points[i] / points[i + 1] - 1 for i in range(5)]
+    up_years = sum(r > 0 for r in yearly_returns)
+    cagr = (points[0] / points[5]) ** (1 / 5) - 1
+    consistent = bool(cagr >= .08 and up_years >= 4
+                      and yearly_returns[0] > 0 and points[0] > points[3])
+    return {"consistent": consistent, "cagr_5y": round(cagr * 100, 2),
+            "up_years": up_years, "tested_years": 5}
+
+
 def sync():
     """Fetch watchlist prices in batches, then write one complete snapshot.
 
@@ -96,7 +137,7 @@ def sync():
         result = {
             **row, "provider_symbol": None, "price": None,
             "currency": currency_by_exchange.get(row["exchange"]),
-            "price_date": None, "lows": {
+            "price_date": None, "growth": {"consistent": None, "cagr_5y": None, "up_years": None, "tested_years": 0}, "lows": {
                 "1m": None, "3m": None, "6m": None, "1y": None,
             }, "status": "error", "error": None,
         }
@@ -115,7 +156,7 @@ def sync():
         print(f"Batch {start_idx // batch_size + 1}: {len(batch)} tickers", flush=True)
         try:
             data = yf.download(
-                tickers=batch, period="18mo", interval="1d",
+                tickers=batch, period="5y", interval="1d",
                 auto_adjust=False, actions=False, group_by="ticker",
                 threads=False, progress=False, timeout=20,
             )
@@ -141,7 +182,9 @@ def sync():
                         if "Close" not in frame.columns:
                             raise ValueError("No Close column")
                         price, date, lows = calculate(frame["Close"])
-                        result.update(price=price, price_date=date, lows=lows, status="ok")
+                        growth_col = "Adj Close" if "Adj Close" in frame.columns else "Close"
+                        growth = five_year_growth(frame[growth_col])
+                        result.update(price=price, price_date=date, lows=lows, growth=growth, status="ok")
                     except Exception as exc:
                         result["error"] = str(exc)[:180]
         except Exception as exc:
@@ -163,7 +206,7 @@ def sync():
             continue
         old = previous.get((result["symbol"], result["exchange"]))
         if old and old.get("price") is not None and old.get("lows"):
-            for field in ("price", "currency", "price_date", "lows"):
+            for field in ("price", "currency", "price_date", "lows", "growth"):
                 result[field] = old.get(field)
             result["status"] = "stale"
 
