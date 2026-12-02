@@ -65,3 +65,13 @@ Open http://localhost:8000.
 - Fetching uses batched Yahoo Finance downloads. Unofficial API limits, delisted tickers, exchange coverage and GitHub Actions runtime can affect completion.
 - Failed stocks preserve their last available values as stale when possible; the dashboard intentionally hides the status column, but the JSON includes per-stock status and error details.
 - Avoid using the raw numeric prices as a cross-currency ranking: USD, EUR, GBp etc. are not comparable.
+
+
+## December 2026: 1,000-stock main screener candidate universe
+- The main `stocks.csv` contains 1,000 individual listings including the original seven.
+- Newly added US large-cap ticker/company names originate from the public Russell 1000 constituent compilation `Gary-Strauss/Russel_1000_Index_Constituents`. Listing exchanges are cross-referenced against a separate historical iShares IWB holdings file where possible. Blank exchange means the exchange could not be independently mapped; a blank US exchange still permits an unsuffixed Yahoo ticker lookup.
+- New rows have blank ISIN fields because they have **not** been verified; never fabricate identification numbers.
+- **Index membership does not establish a good investment or a consistent growth history.** This is a research candidate universe, not 1,000 vetted long-term growers.
+- A main-board filter named **5-year steady growers (screened)** becomes populated after a successful quote-refresh workflow run. The script downloads five years of daily price data and calculates a backward-looking metric using adjusted closing prices to handle splits/distributions. It requires estimated five-year CAGR >= 8%, positive trailing 1-year and 3-year price trends, and at least four positive annual segments out of five. Stocks with insufficient price history are excluded. This screen does not assess revenue, profitability, valuation or risk; historical results do not predict future returns.
+- The latest on-page quotes remain end-of-day, and 1M/3M/6M/1Y lows still use the raw daily **Close** column, not adjusted prices.
+- A 1,000-ticker daily run uses unofficial Yahoo Finance access and may be slow or rate-limited. Investigate GitHub Actions logs if fewer than 1,000 listings receive data; adding stocks does not mean every one has refreshed successfully.
