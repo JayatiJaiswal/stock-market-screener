@@ -5,6 +5,7 @@ on:
     paths:
       - 'stocks.csv'
       - 'sync.py'
+      - 'publish_prices.py'
       - 'requirements.txt'
       - '.github/workflows/daily.yml'
   schedule:
@@ -49,13 +50,14 @@ jobs:
         run: python sync.py --add --symbol "$STOCK_SYMBOL" --isin "$STOCK_ISIN" --exchange "$STOCK_EXCHANGE" --name "$STOCK_NAME"
       - name: Download historical prices
         run: python sync.py
-      - name: Commit refreshed data and watchlist
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stocks.csv docs/data.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Refresh stock screener data"
-            git pull --rebase
-            git push
-          fi
+      - name: Preserve downloaded price file
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-market-prices
+          path: docs/data.json
+          retention-days: 7
+      - name: Publish refreshed prices without merge conflicts
+        env:
+          STOCK_SYMBOL: ${{ inputs.symbol }}
+          STOCK_EXCHANGE: ${{ inputs.exchange }}
+        run: python publish_prices.py
