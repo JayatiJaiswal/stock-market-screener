@@ -25,12 +25,13 @@ a{color:#265cb5}.boards{display:flex;gap:9px;align-items:center;flex-wrap:wrap;m
 <header><div><h1 id="board-title">Market Pulse — Price Lows</h1><p>Lowest closing prices · 1M / 3M / 6M / 1Y</p></div><div><a id="add-stocks" class="action-link" href="https://github.com/JayatiJaiswal/stock-market-screener/edit/main/stocks.csv" target="_blank" rel="noopener noreferrer" title="Add multiple rows using Symbol, ISIN, Exchange and Name">+ Add / bulk-edit stocks</a> <button id="refresh" type="button" title="Reload the newest published price file">Reload saved prices</button> <a id="update-prices" class="action-link" target="_blank" rel="noopener noreferrer" href="https://github.com/JayatiJaiswal/stock-market-screener/actions/workflows/daily.yml" title="Open GitHub Actions to run the fresh price download">Fetch new prices (GitHub)</a> <button id="export">Export CSV</button></div></header>
 
 <div class="controls"><input id="search" placeholder="Search symbol, ISIN, company or exchange">
+<select id="region"><option value="all">All regions</option><option value="europe">European exchanges</option><option value="us">US exchanges</option></select>
 <select id="period"><option value="1y">1-year low</option><option value="6m">6-month low</option><option value="3m">3-month low</option><option value="1m">1-month low</option></select>
 <select id="direction"><option value="asc">Lowest price first</option><option value="desc">Highest price first</option></select>
 <select id="filter"><option value="all">All stocks</option><option value="near">Within 10% of period low</option><option value="far">More than 10% above period low</option><option value="missing">Missing/stale data</option><option value="growth">5-year steady growers (screened)</option></select></div>
 <div class="tablewrap"><table><thead><tr><th data-key="symbol">Ticker</th><th data-key="name">Company / ISIN</th><th data-key="exchange">Exchange</th><th data-key="price">Last closing price</th><th data-key="1m">1M low</th><th data-key="3m">3M low</th><th data-key="6m">6M low</th><th data-key="1y">1Y low</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="emptyhint" class="emptyhint" style="display:none"><strong>No short-term stocks yet.</strong><p>Your short-term watchlist is separate from the main stock screener. Click <strong>+ Add / bulk-edit stocks</strong> to add symbols and ISINs, then the daily update workflow will fill this board.</p></div><div id="message"></div><div style="font-size:11px;color:#7a889b;margin-top:6px" id="buildversion">Dashboard version: period-badges-v2</div>
-<footer>Research dashboard, not investment advice. Each period shows the lowest daily closing price observed within that lookback window, in the listing currency. No percentages. These are closing prices, not intraday lows. A red highlighted Last closing price displays the matching periods explicitly (for example 1M LOW and 3M LOW). It means the latest closing price matches the lowest closing price in at least one of the 1-month, 3-month, 6-month or 1-year windows. Hover over red prices to see which periods match. Missing or stale quotes are not highlighted. All quotes are end-of-day and may be delayed or unavailable. Different exchanges use different currencies and calendars. The optional 5-year steady-grower filter uses adjusted historical prices (at least 8% estimated annual growth, positive 1-year and 3-year trends, and 4 of 5 positive annual periods); it is only a backward-looking screen, not proof of quality or future growth. A low return is not proof that a stock is undervalued. Data uses unofficial Yahoo Finance access, which may be rate-limited. To add multiple stocks, click Add / bulk-edit stocks, append rows in the form symbol,isin,exchange,name, then commit changes. The update workflow will fetch their data. Reload saved prices only checks published data; Fetch new prices (GitHub) opens the workflow where you can select Run workflow to download updated market data.</footer>
+<footer>Research dashboard, not investment advice. Each period shows the lowest daily closing price observed within that lookback window, in the listing currency. No percentages. These are closing prices, not intraday lows. A red highlighted Last closing price displays the matching periods explicitly (for example 1M LOW and 3M LOW). It means the latest closing price matches the lowest closing price in at least one of the 1-month, 3-month, 6-month or 1-year windows. Hover over red prices to see which periods match. Missing or stale quotes are not highlighted. All quotes are end-of-day and may be delayed or unavailable. Different exchanges use different currencies and calendars. The optional 5-year steady-grower filter uses adjusted historical prices (at least 8% estimated annual growth, positive 1-year and 3-year trends, and 4 of 5 positive annual periods); it is only a backward-looking screen, not proof of quality or future growth. A low return is not proof that a stock is undervalued. Data uses unofficial Yahoo Finance access, which may be rate-limited. European rows are exchange-listed candidates, not verified financially reliable stocks; unavailable prices are shown as dashes until the next successful quote download. To add multiple stocks, click Add / bulk-edit stocks, append rows in the form symbol,isin,exchange,name, then commit changes. The update workflow will fetch their data. Reload saved prices only checks published data; Fetch new prices (GitHub) opens the workflow where you can select Run workflow to download updated market data.</footer>
 <script>
 let stocks=[],key='1y',ascending=true,board=(location.hash==='#short-term'?'short':'main');const el=x=>document.getElementById(x);
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,6 +43,9 @@ const money=(n,c)=>n==null?'—':Number(n).toLocaleString(undefined,{minimumFrac
 function render(){
 let term=el('search').value.trim().toLowerCase(), period=el('period').value, filter=el('filter').value;
 let rows=stocks.filter(r=>[r.symbol,r.isin,r.name,r.exchange,r.provider_symbol].join(' ').toLowerCase().includes(term));
+const selectedRegion=el('region').value;
+const europeExchanges=new Set(['AMS','BRU','PAR','GER','XETRA','LSE','SWX','MIL','MAD','STO','OSL','CPH','HEL','VIE','WSE','LIS','ISE']);
+rows=rows.filter(r=>selectedRegion==='all'||(selectedRegion==='europe'?europeExchanges.has(r.exchange):!europeExchanges.has(r.exchange)));
 rows=rows.filter(r=>filter==='all'||(filter==='growth'?r.growth?.consistent===true:filter==='missing'?r.status!=='ok':filter==='near'?value(r,period)!=null&&r.price!=null&&r.price<=value(r,period)*1.10:value(r,period)!=null&&r.price!=null&&r.price>value(r,period)*1.10));
 rows.sort((a,b)=>{let x=value(a,key),y=value(b,key);if(x==null)return 1;if(y==null)return -1;return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)))*(ascending?1:-1)});
 el('emptyhint').style.display=board==='short'&&stocks.length===0?'block':'none';
@@ -59,6 +63,7 @@ const target=board==='short'?'#short-term':'#main';
 if(location.hash!==target)history.replaceState(null,'',target);
 el('search').value='';
 el('filter').value='all';
+el('region').value='all';
 el('filter').querySelector('[value="growth"]').disabled=board==='short';
 stocks=[];render();refresh();
 }
@@ -93,7 +98,7 @@ try{
  if(requestId===refreshId){button.disabled=false;button.textContent='Reload saved prices';}
 }
 }
-for(const id of ['search','period','direction','filter'])el(id).addEventListener(id==='search'?'input':'change',()=>{if(id==='period'||id==='direction'){key=el('period').value;ascending=el('direction').value==='asc'}render()});
+for(const id of ['search','period','direction','filter','region'])el(id).addEventListener(id==='search'?'input':'change',()=>{if(id==='period'||id==='direction'){key=el('period').value;ascending=el('direction').value==='asc'}render()});
 document.querySelectorAll('th[data-key]').forEach(th=>th.onclick=()=>{const next=th.dataset.key;ascending=key===next?!ascending:true;key=next;render()});
 el('main-tab').onclick=()=>setBoard('main');el('short-tab').onclick=()=>setBoard('short');
 el('refresh').onclick=refresh;
